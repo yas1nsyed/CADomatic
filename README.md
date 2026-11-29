@@ -108,3 +108,68 @@ uv run main.py
 - FreeCAD will auto-launch with your generated model.
 
 ---
+## 🤖 Use CADomatic with Claude Code
+
+[Claude Code](https://code.claude.com/docs/en/overview) can build models directly in your open FreeCAD through the [FreeCAD MCP server](https://github.com/neka-nat/freecad-mcp) (a third-party project). This route does not need a Gemini API key.
+
+The repository includes:
+
+| File | Purpose |
+| --- | --- |
+| `.mcp.json` | Connects Claude Code to the FreeCAD MCP server |
+| `CLAUDE.md` | Tells Claude how the project works and to understand it before making changes |
+| `.claude/skills/freecad-model` | Builds a part using CADomatic's modelling rules |
+| `.claude/skills/freecad-verify` | Checks dimensions, geometry and screenshots |
+
+### 1. Install the tools
+Install [FreeCAD](https://www.freecad.org/downloads.php), [Claude Code](https://code.claude.com/docs/en/setup) and [uv](https://docs.astral.sh/uv/getting-started/installation/) (on macOS: `brew install uv`). `uvx`, which comes with uv, downloads and runs the MCP server.
+
+### 2. Install the FreeCAD addon (once)
+Run this outside the CADomatic folder. The addon version must match the server version in `.mcp.json`.
+
+```bash
+git clone --branch v0.1.33 https://github.com/neka-nat/freecad-mcp.git
+```
+
+Copy the `freecad-mcp/addon/FreeCADMCP` folder into FreeCAD's `Mod` folder. To find that folder, run this in FreeCAD's Python console (**View → Panels → Python console**):
+
+```python
+import os; print(os.path.join(FreeCAD.getUserAppDataDir(), "Mod"))
+```
+
+On macOS with FreeCAD 1.1, for example (for FreeCAD 1.0, use `v1-0`):
+
+```bash
+mkdir -p ~/Library/Application\ Support/FreeCAD/v1-1/Mod
+cp -r freecad-mcp/addon/FreeCADMCP ~/Library/Application\ Support/FreeCAD/v1-1/Mod/
+```
+
+See the [installation guide](https://github.com/neka-nat/freecad-mcp/blob/v0.1.33/docs/installation.md) for other systems.
+
+### 3. Start the connection (every session)
+1. Open FreeCAD (restart it after installing the addon).
+2. Select the **MCP Addon** workbench and click **Start RPC Server**. It listens on `127.0.0.1:9875`. To start it automatically, enable **Auto-Start Server** in the **FreeCAD MCP** menu.
+3. In the CADomatic folder, run `claude`.
+4. Approve the project's `freecad` MCP server when asked.
+5. Type `/mcp` and check that `freecad` is connected.
+
+### 4. Try it
+- "Explain how this project works."
+- `/freecad-model` make a flange with OD 100mm, bore 50mm, thickness 7.5mm and 6 M12 holes at PCD 75mm
+- `/freecad-verify` check the flange against those dimensions
+
+Claude also picks these skills automatically from a normal request. Final scripts are saved in `generated/`.
+
+### Troubleshooting
+| Problem | Fix |
+| --- | --- |
+| `freecad` fails to start | Run `uvx freecad-mcp==0.1.33 --help` in a terminal. If `uvx` is not found, install uv and restart the terminal |
+| Server connects but tools fail | Check that FreeCAD is open and the RPC server is started |
+| **MCP Addon** workbench is missing | Check that `Mod/FreeCADMCP/InitGui.py` exists, restart FreeCAD and check **View → Panels → Report view** |
+| Version mismatch warning | Use the same version for the addon and `.mcp.json` |
+| You declined the server earlier | Run `claude mcp reset-project-choices`, then start `claude` again |
+| `execute_code_headless` cannot find FreeCAD | Add `"--freecadcmd", "<full path to freecadcmd>"` to `args` in `.mcp.json` |
+
+> ⚠️ The MCP server can run any Python code inside FreeCAD with your user permissions. Review tool calls before approving them, and keep **Remote Connections** off unless you need it.
+
+---
